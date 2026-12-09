@@ -18,7 +18,7 @@ const __dirname = path.resolve();
 
 app.use(
   cors({
-    origin: "http://54.252.161.139:5001",
+    origin: "http://localhost:5001",
     credentials: true,
   })
 );
