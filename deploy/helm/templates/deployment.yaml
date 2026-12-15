@@ -120,9 +120,9 @@ metadata:
   labels:
     app: node-app-config
 data:
-  NODE_ENV:  {{ .Values.env.node_env | quote }}
-  PORT:  {{ .Values.env.port | quote }}
-  CLOUDINARY_CLOUD_NAME:  {{ .Values.env.cloudinary_cloud_name | quote }}
+  NODE_ENV:  {{ .Values.config.node_env | quote }}
+  PORT:  {{ .Values.config.port | quote }}
+  CLOUDINARY_CLOUD_NAME:  {{ .Values.config.cloudinary_cloud_name | quote }}
 
 ---
 apiVersion: v1
@@ -134,7 +134,6 @@ metadata:
     app: node-app-secret
 type: Opaque
 stringData:
-  POSTGRES_USER: {{ .Values.secrets.dbUser | quote }}
   MONGODB_URI: {{ .Values.secrets.mongodb_uri | quote }}
   JWT_SECRET: {{ .Values.secrets.jwt_secret | quote }}
   CLOUDINARY_API_KEY: {{ .Values.secrets.cloudinary_api_key | quote }}
