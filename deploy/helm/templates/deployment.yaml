@@ -1,0 +1,168 @@
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ .Values.nodeappservice.deploymentname }}
+  namespace: {{ .Values.namespace }}
+  labels:
+    app: node-app
+    app.kubernetes.io/part-of: node-app-platform
+spec:
+  replicas: {{ .Values.nodeappservice.replicas }}
+  selector:
+    matchLabels:
+      app: node-app
+  template:
+    metadata:
+      labels:
+        app: node-app
+      annotations:
+        prometheus.io/scrape: "true"
+        prometheus.io/port: "{{ .Values.nodeappservice.port }}"
+        prometheus.io/path: "/metrics"
+    spec:
+      # Disable legacy service env vars (e.g. POSTGRES_PORT=tcp://ip:5432) that
+      # would collide with our typed config env vars.
+      enableServiceLinks: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65532
+        fsGroup: 65532
+      containers:
+        - name: node-app
+          image: {{ .Values.nodeappservice.image }}
+          imagePullPolicy: {{ .Values.imagePullPolicy }}
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+          ports:
+            - name: http
+              containerPort: {{ .Values.nodeappservice.port }}
+            - name: grpc
+              containerPort: {{ .Values.nodeappservice.grpcPort }}
+          envFrom:
+            - configMapRef:
+                name: node-app-config
+
+          env:
+            - name: MONGODB_URI
+              valueFrom:
+                secretKeyRef:
+                  name: node-app-secret
+                  key: MONGODB_URI
+
+            - name: JWT_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: node-app-secret
+                  key: JWT_SECRET
+
+            - name: CLOUDINARY_API_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: node-app-secret
+                  key: CLOUDINARY_API_KEY
+
+            - name: CLOUDINARY_API_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: node-app-secret
+                  key: CLOUDINARY_API_SECRET
+
+          
+          resources:
+            requests:
+              cpu: 25m
+              memory: 48Mi
+            limits:
+              cpu: "1"
+              memory: 192Mi
+          readinessProbe:
+            httpGet: { path: /readyz, port: {{ .Values.nodeappservice.port }} }
+            initialDelaySeconds: 5
+            periodSeconds: 10
+          livenessProbe:
+            httpGet: { path: /healthz, port: {{ .Values.nodeappservice.port }} }
+            initialDelaySeconds: 10
+            periodSeconds: 15
+          startupProbe:
+            httpGet: { path: /startupz, port: {{ .Values.nodeappservice.port }} }
+            failureThreshold: 40
+            periodSeconds: 3
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ .Values.nodeappservice.servicename }}
+  namespace: {{ .Values.namespace }}
+  labels:
+    app: nodeapp-service
+    app.kubernetes.io/part-of: node-app-platform
+spec:
+  type: ClusterIP
+  selector:
+    app: node-app
+  ports:
+    - name: http
+      port: {{ .Values.nodeappservice.port }}
+      targetPort: {{ .Values.nodeappservice.port }}
+    - name: grpc
+      port: {{ .Values.nodeappservice.grpcPort }}
+      targetPort: {{ .Values.nodeappservice.grpcPort }}
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: node-app-config
+  namespace: {{ .Values.namespace }}
+  labels:
+    app: node-app-config
+data:
+  NODE_ENV:  {{ .Values.config.node_env | quote }}
+  PORT:  {{ .Values.config.port | quote }}
+  CLOUDINARY_CLOUD_NAME:  {{ .Values.config.cloudinary_cloud_name | quote }}
+
+---
+apiVersion: v1
+kind: Secret
+metadata:
+  name: node-app-secret
+  namespace: {{ .Values.namespace }}
+  labels:
+    app: node-app-secret
+type: Opaque
+stringData:
+  MONGODB_URI: {{ .Values.secrets.mongodb_uri | quote }}
+  JWT_SECRET: {{ .Values.secrets.jwt_secret | quote }}
+  CLOUDINARY_API_KEY: {{ .Values.secrets.cloudinary_api_key | quote }}
+  CLOUDINARY_API_SECRET: {{ .Values.secrets.cloudinary_api_secret | quote }}
+---
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: {{ .Values.nodeappservice.hpa }}
+  namespace: {{ .Values.namespace }}
+  labels:
+    app: node-app-hpa
+spec:
+  scaleTargetRef:
+    apiVersion: apps/v1
+    kind: Deployment
+    name: {{ .Values.nodeappservice.deploymentname }}
+  minReplicas: {{ .Values.nodeappservice.minReplicas }}
+  maxReplicas: {{ .Values.nodeappservice.maxReplicas }}
+  metrics:
+    - type: Resource
+      resource:
+        name: cpu
+        target:
+          type: Utilization
+          averageUtilization: 70
+    - type: Resource
+      resource:
+        name: memory
+        target:
+          type: Utilization
+          averageUtilization: 80

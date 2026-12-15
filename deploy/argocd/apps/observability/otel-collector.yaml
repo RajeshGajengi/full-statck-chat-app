@@ -1,0 +1,29 @@
+# OpenTelemetry Collector: single OTLP ingest -> Tempo (traces) + Prometheus (metrics).
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: otel-collector
+  namespace: argocd
+  finalizers:
+    - resources-finalizer.argocd.argoproj.io
+spec:
+  project: chatapp
+  sources:
+    - repoURL: https://open-telemetry.github.io/opentelemetry-helm-charts
+      chart: opentelemetry-collector
+      targetRevision: 0.165.0 # pinned; bump deliberately after testing
+      helm:
+        valueFiles:
+          - $values/deploy/observability/values/otel-collector.yaml
+    - repoURL: "https://github.com/RajeshGajengi/full-statck-chat-app.git"
+      targetRevision: main
+      ref: values
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: observability
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - CreateNamespace=true

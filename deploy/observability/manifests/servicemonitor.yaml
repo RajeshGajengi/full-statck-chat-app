@@ -1,0 +1,44 @@
+
+# Scrapes Prometheus metrics from the ChatApp Node.js application.
+# ChatApp exposes /metrics on port 3000.
+
+apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+metadata:
+  name: chatapp
+  namespace: observability
+  labels:
+    release: kube-prometheus-stack
+spec:
+  namespaceSelector:
+    matchNames:
+      - observability
+  selector:
+    matchLabels:
+      app: chatapp
+  endpoints:
+    - port: http
+      path: /metrics
+      interval: 15s
+---
+# Scrapes the OpenTelemetry Collector's Prometheus exporter.
+# Keep this if you are using the OTel Collector.
+
+apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+metadata:
+  name: otel-collector
+  namespace: observability
+  labels:
+    release: kube-prometheus-stack
+spec:
+  namespaceSelector:
+    matchNames:
+      - observability
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: opentelemetry-collector
+  endpoints:
+    - port: prom-export
+      path: /metrics
+      interval: 30s
