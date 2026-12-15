@@ -1,0 +1,6 @@
+apiVersion: v2
+name: Chatapp-platform
+description: Umbrella chart that deploys the entire chatapp platform 
+type: application
+version: 0.1.0
+appVersion: "0.1.0"
