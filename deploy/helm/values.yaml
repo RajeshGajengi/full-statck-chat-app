@@ -1,0 +1,46 @@
+# =============================================================================
+# banking-platform umbrella chart — flat values (one block per service).
+# Each <service> block drives templates/<service>.yaml (Deployment + Service +
+# ConfigMap + Secret + HPA). CI patches each rebuilt service's `image:` string.
+# =============================================================================
+
+namespace: chatapp
+imagePullPolicy: IfNotPresent
+
+config:
+  node_env: "production"
+  port: "5001"
+  cloudinary_cloud_name: ""
+
+# DEV DEFAULTS ONLY — override per environment / use a secrets manager.
+secrets:
+  mongodb_uri: ""
+  jwt_secret: ""
+  cloudinary_api_key: "" 
+  cloudinary_api_secret: ""
+# ---------------------------------------------------------------------------
+# Backend microservices (each listens on :8080, /healthz /readyz /startupz)
+# ---------------------------------------------------------------------------
+nodeappservice:
+  deploymentname: chat-app-deployment
+  servicename: chat-app-service
+  image: r25gajengi/node-app:v1
+  replicas: 1
+  port: 5001
+  grpcPort: 9090
+  hpa: chat-app-hpa
+  minReplicas: 1
+  maxReplicas: 5
+
+
+# ---------------------------------------------------------------------------
+# Ingress (Traefik) + TLS (cert-manager) — Phase 11. Disabled by default;
+# kind uses the NodePorts above. Set enabled/tls/host for EKS.
+# ---------------------------------------------------------------------------
+ingress:
+  enabled: true
+  className: traefik
+  host: rajeshgajengi.online
+  tls: true # cert-manager auto-issues banking-tls via ingress-shim
+  tlsSecretName: chatapp-tls
+  clusterIssuer: letsencrypt-prod
